@@ -1,6 +1,6 @@
 > **Experimental fork:** This `public-prototypes` branch explores usability changes to [upstream Arke](https://github.com/Koimsurai/Arke). It is not an official release or a replacement for upstream. See [CUSTOM_CHANGES.md](CUSTOM_CHANGES.md) for implementation details, verification results and limitations.
 
-The five prototypes cover optical drives listed last, a full-sidebar Home icon matching the accent, single-click Home location cards, configurable Libraries in the sidebar, and standard Windows folder cards replacing Recent on Home.
+The six prototypes cover optical drives listed last, a full-sidebar Home icon matching the accent, single-click Home location cards, configurable Libraries in the sidebar, standard Windows folder cards replacing Recent on Home, and individual cloud locations that can be hidden and restored in the sidebar.
 
 ![Experimental Home and Libraries](docs/screenshots/home-libraries.png)
 
