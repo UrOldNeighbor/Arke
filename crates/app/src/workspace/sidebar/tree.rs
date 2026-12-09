@@ -623,9 +623,12 @@ impl Sidebar {
     ) {
         self.here_row.set(None);
         let visible = || places.iter().filter(|p| in_this_pc(p.kind, mapped));
-        for place in visible()
-            .filter(|p| !matches!(p.kind, PlaceKind::Folder(k) if k != KnownFolder::Profile))
-            .chain(visible().filter(|p| matches!(p.kind, PlaceKind::Folder(k) if k != KnownFolder::Profile)))
+        for place in
+            visible()
+                .filter(|p| !matches!(p.kind, PlaceKind::Folder(k) if k != KnownFolder::Profile))
+                .chain(visible().filter(
+                    |p| matches!(p.kind, PlaceKind::Folder(k) if k != KnownFolder::Profile),
+                ))
         {
             self.render_device(place, current, items, cx);
         }
