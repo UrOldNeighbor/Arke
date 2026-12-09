@@ -100,6 +100,7 @@ pub(crate) enum Item {
     /// Hidden apart from the favorites, but it moves with them (R-7).
     Shelf,
     ThisPc,
+    Libraries,
     Network,
     /// The vertical tabs (with the tabs on top, the sidebar has none).
     Tabs,
@@ -132,6 +133,7 @@ impl Region {
                 Item::Home,
                 Item::Favorites,
                 Item::ThisPc,
+                Item::Libraries,
                 Item::Network,
                 Item::Tabs,
             ],
@@ -191,7 +193,7 @@ impl Area {
 
 impl Item {
     /// Every item.
-    pub(crate) const ALL: [Self; 24] = [
+    pub(crate) const ALL: [Self; 25] = [
         Self::Back,
         Self::Forward,
         Self::Refresh,
@@ -214,6 +216,7 @@ impl Item {
         Self::Favorites,
         Self::Shelf,
         Self::ThisPc,
+        Self::Libraries,
         Self::Network,
         Self::Tabs,
     ];
@@ -243,6 +246,7 @@ impl Item {
             Self::Favorites => "favorites",
             Self::Shelf => "shelf",
             Self::ThisPc => "this_pc",
+            Self::Libraries => "libraries",
             Self::Network => "network",
             Self::Tabs => "tabs",
         }
@@ -267,6 +271,7 @@ impl Item {
             | Self::Favorites
             | Self::Shelf
             | Self::ThisPc
+            | Self::Libraries
             | Self::Network
             | Self::Tabs => Region::Sidebar,
         }
@@ -310,6 +315,7 @@ impl Item {
             Self::Favorites => t!("sidebar.favorites"),
             Self::Shelf => t!("shelf.title"),
             Self::ThisPc => t!("sidebar.this_pc"),
+            Self::Libraries => t!("home.known_folders"),
             Self::Network => t!("sidebar.network"),
             Self::Tabs => t!("sidebar.tabs"),
         }
@@ -322,6 +328,7 @@ impl Item {
             Self::Favorites => SidebarSection::Favorites,
             Self::Shelf => SidebarSection::Shelf,
             Self::ThisPc => SidebarSection::ThisPc,
+            Self::Libraries => SidebarSection::Libraries,
             Self::Network => SidebarSection::Network,
             _ => return None,
         })
@@ -334,6 +341,7 @@ impl Item {
             SidebarSection::Favorites => Self::Favorites,
             SidebarSection::Shelf => Self::Shelf,
             SidebarSection::ThisPc => Self::ThisPc,
+            SidebarSection::Libraries => Self::Libraries,
             SidebarSection::Network => Self::Network,
         }
     }

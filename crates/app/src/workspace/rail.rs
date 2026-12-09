@@ -715,6 +715,15 @@ impl Sidebar {
                     }
                     places.extend(pins);
                 }
+                Item::Libraries
+                    if !super::sidebar::section_hidden(SidebarSection::Libraries, cx) =>
+                {
+                    let folders = self.rail_libraries(cx);
+                    if !folders.is_empty() {
+                        places.push(divider());
+                        places.extend(folders);
+                    }
+                }
                 Item::ThisPc if !super::sidebar::section_hidden(SidebarSection::ThisPc, cx) => {
                     let drives = self.rail_drives(cx);
                     if !drives.is_empty() {
@@ -1019,6 +1028,46 @@ impl Sidebar {
             cx.notify();
         }))
         .into_any_element()
+    }
+
+    fn rail_libraries(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let current = self.here(cx);
+        let Some(view) = self.props.view.clone() else {
+            return Vec::new();
+        };
+        let folders: Vec<_> = view
+            .read(cx)
+            .places
+            .iter()
+            .filter_map(|p| {
+                use crate::shell::KnownFolder;
+                let glyph = match p.kind {
+                    PlaceKind::Folder(KnownFolder::Desktop) => Icon::KfDesktop,
+                    PlaceKind::Folder(KnownFolder::Downloads) => Icon::KfDownload,
+                    PlaceKind::Folder(KnownFolder::Documents) => Icon::KfDocuments,
+                    PlaceKind::Folder(KnownFolder::Pictures) => Icon::KfPictures,
+                    PlaceKind::Folder(KnownFolder::Music) => Icon::KfMusic,
+                    PlaceKind::Folder(KnownFolder::Videos) => Icon::KfVideos,
+                    _ => return None,
+                };
+                Some((p.path.clone(), p.label.clone(), glyph))
+            })
+            .collect();
+        folders
+            .into_iter()
+            .enumerate()
+            .map(|(ix, (path, label, glyph))| {
+                let here = current.as_deref() == Some(path.as_path());
+                self.rail_folder(
+                    ("rail-library", ix),
+                    icon(glyph, here),
+                    &label,
+                    path,
+                    here,
+                    cx,
+                )
+            })
+            .collect()
     }
 
     /// The drives, local and network, as their letters.

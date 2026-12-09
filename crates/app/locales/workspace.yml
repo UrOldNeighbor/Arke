@@ -471,7 +471,7 @@ home.recent:
   fr: "Fichiers récents"
   ko: "최근 파일"
 home.known_folders:
-  en: Known folders
+  en: Libraries
   zh-TW: "已知資料夾"
   zh-CN: "已知文件夹"
   de: Benutzerordner

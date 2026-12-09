@@ -622,14 +622,7 @@ impl Sidebar {
         cx: &mut Context<Self>,
     ) {
         self.here_row.set(None);
-        let visible = || places.iter().filter(|p| in_this_pc(p.kind, mapped));
-        for place in
-            visible()
-                .filter(|p| !matches!(p.kind, PlaceKind::Folder(k) if k != KnownFolder::Profile))
-                .chain(visible().filter(
-                    |p| matches!(p.kind, PlaceKind::Folder(k) if k != KnownFolder::Profile),
-                ))
-        {
+        for place in places.iter().filter(|p| in_this_pc(p.kind, mapped)) {
             self.render_device(place, current, items, cx);
         }
         // The tree just opened to the current folder: scroll its row into view if needed.
@@ -640,6 +633,21 @@ impl Sidebar {
             // Once it has scrolled: not leaving the tiles cut in half at the top.
             self.snap_tiles.set(true);
             self.frame_wanted.set(true);
+        }
+    }
+
+    pub(super) fn render_libraries(
+        &self,
+        places: &[Place],
+        current: Option<&Path>,
+        items: &mut Vec<AnyElement>,
+        cx: &mut Context<Self>,
+    ) {
+        for place in places
+            .iter()
+            .filter(|p| matches!(p.kind, PlaceKind::Folder(k) if k != KnownFolder::Profile))
+        {
+            self.render_device(place, current, items, cx);
         }
     }
 
@@ -853,8 +861,7 @@ const fn in_this_pc(kind: PlaceKind, mapped: bool) -> bool {
         PlaceKind::Drive { remote: true, .. } => mapped,
         _ => matches!(
             kind,
-            PlaceKind::Folder(_)
-                | PlaceKind::Cloud
+            PlaceKind::Cloud
                 | PlaceKind::Drive { remote: false, .. }
                 | PlaceKind::Wsl
                 | PlaceKind::Phone
@@ -873,7 +880,11 @@ fn this_pc_count(places: &[Place], mapped: bool) -> usize {
 fn follow_chain(places: &[Place], here: &Path, mapped: bool) -> Vec<PathBuf> {
     let Some(root) = places
         .iter()
-        .filter(|p| in_this_pc(p.kind, mapped) && here.starts_with(&p.path))
+        .filter(|p| {
+            (in_this_pc(p.kind, mapped)
+                || matches!(p.kind, PlaceKind::Folder(k) if k != KnownFolder::Profile))
+                && here.starts_with(&p.path)
+        })
         .map(|p| p.path.as_path())
         .max_by_key(|root| root.components().count())
     else {

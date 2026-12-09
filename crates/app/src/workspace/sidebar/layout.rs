@@ -318,6 +318,27 @@ impl Sidebar {
                         self.drop_in(SidebarSection::ThisPc, &mut items, start);
                     }
                 }
+                Item::Libraries => {
+                    let settings = &SettingsStore::global(cx).read(cx).settings;
+                    let hidden = settings.is_hidden(SidebarSection::Libraries);
+                    let collapsed = settings.is_collapsed(SidebarSection::Libraries);
+                    if hidden {
+                        if editing {
+                            items.push(hidden_section_row(Item::Libraries));
+                        }
+                        continue;
+                    }
+                    if rule {
+                        items.push(section_rule(section_id(SidebarSection::Libraries).0));
+                    }
+                    items.push(
+                        self.section_header(SidebarSection::Libraries, collapsed, Vec::new(), cx)
+                            .into_any_element(),
+                    );
+                    if !collapsed {
+                        self.render_libraries(places, current, &mut items, cx);
+                    }
+                }
                 Item::Network => {
                     // Hidden (#387): no heading, rows or add button.
                     if !network_hidden {
