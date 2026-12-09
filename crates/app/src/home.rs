@@ -40,7 +40,7 @@ use crate::key_reorder::KeyMove;
 use crate::page_filter::{FilterPage, FilterTarget, SearchBox, SearchBoxEvent};
 use crate::press_guard::is_double_click;
 use crate::settings::{SettingsStore, SidebarSection};
-use crate::shell::{Place, PlaceKind, Shell};
+use crate::shell::{KnownFolder, Place, PlaceKind, Shell};
 use crate::text_input::TextInput;
 use crate::theme::{self, UiFont as _};
 
@@ -103,6 +103,7 @@ enum Section {
     Favorites,
     Drives,
     Network,
+    KnownFolders,
     Recent,
 }
 
@@ -1885,6 +1886,53 @@ impl Render for HomePage {
                 .into_any_element()
             })
             .collect();
+        let folders: Vec<AnyElement> = places
+            .iter()
+            .filter_map(|place| {
+                let PlaceKind::Folder(kind) = place.kind else {
+                    return None;
+                };
+                let icon = match kind {
+                    KnownFolder::Profile => return None,
+                    KnownFolder::Desktop => Icon::KfDesktop,
+                    KnownFolder::Downloads => Icon::KfDownload,
+                    KnownFolder::Documents => Icon::KfDocuments,
+                    KnownFolder::Pictures => Icon::KfPictures,
+                    KnownFolder::Music => Icon::KfMusic,
+                    KnownFolder::Videos => Icon::KfVideos,
+                };
+                Some((place, icon))
+            })
+            .enumerate()
+            .map(|(ix, (place, icon))| {
+                let id = ("home-known-folder", ix);
+                let path = place.path.clone();
+                let card = Self::place_card(
+                    id,
+                    self.card_picked(id),
+                    icon,
+                    CardName::Text(place.label.clone()),
+                    None,
+                    None,
+                    HomeEvent::OpenFolder(path.clone()),
+                    cx,
+                );
+                self.key_spot(
+                    card,
+                    || {
+                        KeySpot::new(
+                            Spot::Card(card_key(id)),
+                            Section::KnownFolders,
+                            Open::Event(HomeEvent::OpenFolder(path.clone())),
+                            Some((MenuOf::Place, path)),
+                        )
+                    },
+                    cx,
+                )
+                .into_any_element()
+            })
+            .collect();
+        let has_folders = !folders.is_empty();
         let cards =
             |items: Vec<AnyElement>| div().flex().flex_wrap().gap(theme::s_12()).children(items);
         let has_quick = !quick.is_empty();
@@ -1951,6 +1999,9 @@ impl Render for HomePage {
                             .child(cards(drives))
                             .when(has_net, |d| {
                                 d.child(Self::section(t!("home.network"))).child(cards(net))
+                            })
+                            .when(has_folders, |d| {
+                                d.child(Self::section(t!("home.known_folders"))).child(cards(folders))
                             })
                             .when(self.show_recent, |d| {
                                 d.child(Self::section(t!("home.recent")))

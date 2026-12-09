@@ -470,6 +470,17 @@ home.recent:
   ru: "Недавние файлы"
   fr: "Fichiers récents"
   ko: "최근 파일"
+home.known_folders:
+  en: Known folders
+  zh-TW: "已知資料夾"
+  zh-CN: "已知文件夹"
+  de: Benutzerordner
+  es: Carpetas conocidas
+  pt-BR: Pastas conhecidas
+  ja: "既知のフォルダー"
+  ru: "Библиотеки"
+  fr: Dossiers connus
+  ko: "알려진 폴더"
 home.drives:
   en: Drives
   zh-TW: 磁碟
