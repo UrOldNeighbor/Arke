@@ -1295,25 +1295,6 @@ pub(crate) trait Shell: Send + Sync + 'static {
         let _ = (sources, dest);
         Err(ShellError::Unsupported)
     }
-    /// Whether File Explorer's "Show recently used files" is on (not `ShowRecent` = 0 and not
-    /// turned off by the "no recent documents history" policy). Home hides its recent files
-    /// when it is off. Reads the registry only. Background thread.
-    fn recent_files_enabled(&self) -> bool {
-        true
-    }
-    /// Recent files from the Windows recent list, newest first, at most `limit`; folders excluded.
-    /// Reads the stored link targets without touching them, so network files do not hang. Background thread.
-    fn recent_files(&self, limit: usize) -> Vec<crate::home::RecentFile> {
-        let _ = limit;
-        Vec::new()
-    }
-    /// Takes `path` off the Windows recent list: deletes its shortcut(s) from the user's Recent
-    /// folder, as File Explorer's "Remove from recent files" does. The file itself is not
-    /// touched. Background thread.
-    fn remove_recent_file(&self, path: &Path) -> Result<(), ShellError> {
-        let _ = path;
-        Err(ShellError::Unsupported)
-    }
     /// Which physical drive `path` is on, for the operation queue: jobs on the same key run one
     /// after another. The default is the volume (`E:`, or `\\server\share` for network shares). Background thread.
     fn drive_key(&self, path: &Path) -> String {

@@ -95,14 +95,11 @@ fn wait(cx: &mut VisualTestContext, what: &str, done: &dyn Fn(&mut VisualTestCon
 fn the_wrapped_shell_answers_like_the_local_one() {
     let local = Arc::new(FakeShell::default());
     *local.quick_access.lock() = Some(vec![PathBuf::from(r"C:\w\pinned")]);
-    local.recent_off.store(true, Ordering::Relaxed);
     let shell = crate::remote_shell::RemoteShell::new(local, crate::remote_shell::test_remotes());
-    let (pins, recent) =
-        std::thread::spawn(move || (shell.quick_access_pinned(), shell.recent_files_enabled()))
-            .join()
-            .unwrap();
+    let pins = std::thread::spawn(move || shell.quick_access_pinned())
+        .join()
+        .unwrap();
     assert_eq!(pins, Some(vec![PathBuf::from(r"C:\w\pinned")]));
-    assert!(!recent);
 }
 
 #[gpui::test]

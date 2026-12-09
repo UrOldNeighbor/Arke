@@ -52,10 +52,7 @@ const fn menu_glyph(action: &SidebarAction) -> Option<Icon> {
         A::OpenInExplorer(_) => Icon::Explorer,
         A::CopyPath(_) => Icon::CopyPath,
         A::Properties(..) => Icon::Info,
-        A::OpenFile(_) => Icon::Open,
-        A::RevealFile(_) | A::ShelfReveal(_) | A::HistoryJump { .. } | A::TimelineStep { .. } => {
-            Icon::Folder
-        }
+        A::ShelfReveal(_) | A::HistoryJump { .. } | A::TimelineStep { .. } => Icon::Folder,
         A::EjectDrive(_) => Icon::ArrowUp,
         A::FormatDrive(_) => Icon::Drive,
         A::DiskCleanup(_) | A::EmptyRecycleBin => Icon::Trash,
@@ -65,7 +62,6 @@ const fn menu_glyph(action: &SidebarAction) -> Option<Icon> {
         A::RequireSecure(_) => Icon::Globe,
         A::ForgetShare(_)
         | A::ForgetRemote(_)
-        | A::RemoveRecent(_)
         | A::ShelfRemove(_)
         | A::ShelfClear
         | A::CloseTab(_)
@@ -124,8 +120,6 @@ fn access_name(label: &str, action: &SidebarAction) -> Option<&'static str> {
         A::OpenInExplorer(_) => "open_explorer",
         A::CopyPath(_) => "copy_path",
         A::Properties(..) => "props",
-        A::OpenFile(_) => "open",
-        A::RevealFile(_) => "file_location",
         A::TogglePinTab(_) => "pin_tab",
         A::DuplicateTab(_) => "dup_tab",
         A::CloseTab(_) => "close_tab",
@@ -144,7 +138,6 @@ fn access_name(label: &str, action: &SidebarAction) -> Option<&'static str> {
         A::WindowClose => "win_close",
         A::OpenSettings => "settings",
         A::MapDrive
-        | A::RemoveRecent(_)
         | A::SetSidebarPeek(_)
         | A::ToggleFollow(_)
         | A::ShelfToHere { .. }
@@ -187,11 +180,7 @@ fn line_before(items: &[SidebarRow], ix: usize) -> bool {
 const fn menu_group(action: &SidebarAction) -> u8 {
     use SidebarAction as A;
     match action {
-        A::OpenInNewTab(_)
-        | A::OpenRecycleInNewTab
-        | A::OpenFile(_)
-        | A::RevealFile(_)
-        | A::ShelfReveal(_) => 0,
+        A::OpenInNewTab(_) | A::OpenRecycleInNewTab | A::ShelfReveal(_) => 0,
         A::TogglePin(_)
         | A::SetRecyclePinned(_)
         | A::MoveToList(_)
@@ -199,8 +188,8 @@ const fn menu_group(action: &SidebarAction) -> u8 {
         | A::RenamePlace(_)
         | A::RenameFavorite(_) => 1,
         // The Recycle Bin row's own commands, a group of their own between opening and the
-        // favorites' rows; a recent file's own row, after its properties (in another menu).
-        A::EmptyRecycleBin | A::RestoreAllRecycled | A::RemoveRecent(_) => 13,
+        // favorites' rows.
+        A::EmptyRecycleBin | A::RestoreAllRecycled => 13,
         A::DisconnectDrive(_)
         | A::EjectDrive(_)
         | A::FormatDrive(_)
@@ -244,25 +233,6 @@ fn is_system_drive(path: &Path) -> bool {
             .trim_end_matches('\\')
             .eq_ignore_ascii_case(d.trim_end_matches('\\'))
     })
-}
-
-/// The menu of a recent file on Home. "Open file location" goes to it in Arke, as the same row
-/// does for a shortcut in the file list (File Explorer's rows say "Windows File Explorer").
-pub(in crate::workspace) fn file_menu(path: &Path) -> Vec<SidebarRow> {
-    let path = path.to_path_buf();
-    vec![
-        row(t!("menu.open"), SidebarAction::OpenFile(path.clone())),
-        row(
-            t!("menu.open_file_location"),
-            SidebarAction::RevealFile(path.clone()),
-        ),
-        row(t!("menu.copy_path"), SidebarAction::CopyPath(path.clone())),
-        row(
-            t!("menu.properties"),
-            SidebarAction::Properties(path.clone(), false),
-        ),
-        row(t!("menu.remove_recent"), SidebarAction::RemoveRecent(path)),
-    ]
 }
 
 pub(in crate::workspace) struct SidebarMenu {

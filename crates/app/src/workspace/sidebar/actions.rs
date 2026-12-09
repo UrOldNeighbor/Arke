@@ -119,21 +119,6 @@ impl Workspace {
             SidebarAction::SetSidebarPeek(on) => Self::set_sidebar_peek(on, cx),
             SidebarAction::Layout(layout) => self.run_layout_action(layout, window, cx),
             SidebarAction::ToggleFollow(on) => self.set_follow(!on, cx),
-            SidebarAction::OpenFile(path) => {
-                crate::search_history::SearchHistory::record(&path, false, cx);
-                let shell = Arc::clone(&self.services.shell);
-                crate::explorer::spawn_thread("home-open", move || {
-                    if let Err(err) = shell.open(&path, None) {
-                        log::info!("cannot open {}: {err}", path.display());
-                    }
-                });
-            }
-            SidebarAction::RevealFile(path) => {
-                self.run_home_event(&crate::home::HomeEvent::Reveal(path), window, cx);
-            }
-            SidebarAction::RemoveRecent(path) => {
-                self.remove_recent_on_home(&path, cx);
-            }
             SidebarAction::CopyPath(path) => {
                 let shell = Arc::clone(&self.services.shell);
                 crate::explorer::spawn_thread("copy-path", move || {

@@ -178,13 +178,6 @@ fn home_hides_recent_files_when_windows_does(cx: &mut TestAppContext) {
     let fs = FakeFs::new();
     fs.insert_dir(r"C:\t", vec![file("a.txt", 1)]);
     let shell = Arc::new(FakeShell::default());
-    shell.recent.lock().push(crate::home::RecentFile {
-        path: PathBuf::from(r"C:\docs\x.txt"),
-        used: SystemTime::now(),
-    });
-    shell
-        .recent_off
-        .store(true, std::sync::atomic::Ordering::Relaxed);
     let (_ws, cx) = setup_workspace_with(cx, fs, Arc::clone(&shell), r"C:\t");
     screen::connect(cx);
     open_home(cx, false);
@@ -209,7 +202,6 @@ fn home_hides_recent_files_when_windows_does(cx: &mut TestAppContext) {
             .any(|n| n.element().contains("\"home-recent\"")),
         "no recent file is listed"
     );
-    assert_eq!(*shell.recent_limit.lock(), None, "the list wasn't read");
 }
 
 /// Ctrl+F opens the search box where the setting says (#513); the default is this folder, and

@@ -16,7 +16,7 @@
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::SystemTime;
@@ -24,23 +24,21 @@ use std::time::SystemTime;
 use gpui::{
     AnyElement, App, Bounds, ClickEvent, Context, Div, DragMoveEvent, Entity, EventEmitter,
     FocusHandle, Focusable, KeyBinding, MouseButton, MouseDownEvent, Pixels, Point, ScrollHandle,
-    SharedString, Stateful, Window, actions, canvas, div, point, prelude::*, px, svg,
+    SharedString, Stateful, Window, actions, canvas, div, point, prelude::*, px,
 };
 use rust_i18n::t;
 
-use arke_core::filetype::kind_for_extension;
 use arke_core::format::format_size;
 
 use crate::a11y::A11yExt as _;
 use crate::assets::Icon;
 use crate::explorer::drop_policy::Role;
 use crate::explorer::scope::Scope;
-use crate::explorer::{DropPlace, TakesDrops as _, kind_icon, spawn_thread};
+use crate::explorer::{DropPlace, TakesDrops as _};
 use crate::key_reorder::KeyMove;
 use crate::page_filter::{FilterPage, FilterTarget, SearchBox, SearchBoxEvent};
-use crate::press_guard::is_double_click;
 use crate::settings::{SettingsStore, SidebarSection};
-use crate::shell::{KnownFolder, Place, PlaceKind, Shell};
+use crate::shell::{KnownFolder, Place, PlaceKind};
 use crate::text_input::TextInput;
 use crate::theme::{self, UiFont as _};
 
@@ -94,7 +92,6 @@ pub(crate) fn bind_keys(cx: &mut App) {
 enum Spot {
     /// A card, by its key (as `HomePage::selected_card` holds it).
     Card(String),
-    Recent(PathBuf),
 }
 
 /// The part of the page a spot is in: Left and Right stay inside it.
@@ -111,7 +108,6 @@ enum Section {
 #[derive(Clone)]
 enum Open {
     Event(HomeEvent),
-    File(PathBuf),
 }
 
 /// The menu Shift+F10 opens on a spot: its right click's.
@@ -119,7 +115,6 @@ enum Open {
 enum MenuOf {
     Favorite,
     Place,
-    File,
 }
 
 /// A spot drawn this frame.
@@ -238,8 +233,6 @@ fn reveal_card(scroll: &ScrollHandle, card: Bounds<Pixels>, window: &mut Window)
     window.on_next_frame(|window, _| window.refresh());
 }
 
-/// Recent files listed: enough to find today's work, few enough to stay a list and not a log.
-pub(crate) const RECENT_MAX: usize = 10;
 /// Content column width; centered on wide windows like Settings.
 fn page_max_w() -> gpui::Pixels {
     crate::theme::scaled_px(1000.)
@@ -266,18 +259,8 @@ pub(crate) fn card_icon() -> gpui::Pixels {
 fn usage_h() -> gpui::Pixels {
     crate::theme::scaled_px(6.)
 }
-/// Recent file row height (name over folder).
-fn recent_row_h() -> gpui::Pixels {
-    crate::theme::scaled_px(48.)
-}
 /// A favorite as the sidebar shows it: folder, its name (a name of its own first) and icon.
 pub(crate) type Favorite = (PathBuf, String, Icon);
-
-/// Whether a click on a recent file or a card opens it: always with "Single click to open",
-/// otherwise on the second click of a double click.
-const fn recent_click_opens(single_click: bool, click_count: usize) -> bool {
-    single_click || is_double_click(click_count)
-}
 
 /// A card's background: the picked one wears the accent wash of a selected file row.
 fn card_bg(selected: bool) -> gpui::Rgba {
@@ -322,14 +305,6 @@ fn card_key(id: (&str, usize)) -> String {
     format!("{}-{}", id.0, id.1)
 }
 
-/// One recent file.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct RecentFile {
-    pub(crate) path: PathBuf,
-    /// Last used (time of its shortcut in the recent list)
-    pub(crate) used: SystemTime,
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum HomeEvent {
     /// Open the folder in the current tab (drive, network location)
@@ -337,8 +312,6 @@ pub(crate) enum HomeEvent {
     /// Open the folder in a new tab (middle click or Ctrl+click), in the background unless
     /// `activate` (Ctrl+Shift+click); Home stays then.
     OpenInNewTab { path: PathBuf, activate: bool },
-    /// Go to the file's folder and select it
-    Reveal(PathBuf),
     /// Open the Recycle Bin page (listed here only while it is unpinned from the sidebar).
     OpenRecycle,
     /// Right click on a drive or network card: the workspace opens its menu, as in the sidebar.
@@ -348,11 +321,6 @@ pub(crate) enum HomeEvent {
     },
     /// Right click on a favorite: the same menu as its tile in the sidebar.
     FavoriteMenu {
-        path: PathBuf,
-        position: gpui::Point<gpui::Pixels>,
-    },
-    /// Right click on a recent file: open it, go to it, copy its path, its properties.
-    FileMenu {
         path: PathBuf,
         position: gpui::Point<gpui::Pixels>,
     },
@@ -445,11 +413,6 @@ fn card_label(label: CardName) -> AnyElement {
 }
 
 pub(crate) struct HomePage {
-    shell: Arc<dyn Shell>,
-    /// `None` while loading
-    recent: Option<Vec<RecentFile>>,
-    /// File Explorer's "Show recently used files" is on; off hides the recent section.
-    show_recent: bool,
     /// The sidebar's places, shared with the pane they come from (see `Explorer::places`).
     places: Arc<[Place]>,
     /// The sidebar's favorites, in its order with its names (edited there, not here).
@@ -463,12 +426,6 @@ pub(crate) struct HomePage {
     names: crate::place_names::Names,
     /// The place being renamed here and its box.
     rename: Option<(PathBuf, Entity<TextInput>)>,
-    /// The recent file picked with one click (a double click opens it, or one click with
-    /// "Single click to open").
-    selected_recent: Option<PathBuf>,
-    /// The recent file the last click launched: a later click of the same quick run on it must
-    /// not launch it again (single-click mode, where every click opens).
-    launched_recent: Option<PathBuf>,
     /// The card (favorite, drive, network location) picked with one click, by its id.
     selected_card: Option<String>,
     focus: FocusHandle,
@@ -567,60 +524,8 @@ pub(crate) fn ago(now: SystemTime, then: SystemTime) -> Ago {
     }
 }
 
-/// Short folder for a recent file: the closest known place's name plus at most the last two
-/// folders under it ("Pictures › Screenshots"); otherwise the drive or share with the last two
-/// folders ("C:\ › … › garden-planner › docs").
-pub(crate) fn short_folder(folder: &Path, places: &[Place]) -> String {
-    const SEP: &str = " › ";
-    let tail = |rest: Vec<String>| -> Vec<String> {
-        if rest.len() > 2 {
-            let mut kept = vec!["…".to_owned()];
-            kept.extend(rest[rest.len() - 2..].iter().cloned());
-            kept
-        } else {
-            rest
-        }
-    };
-    let names = |path: &Path| -> Vec<String> {
-        path.components()
-            .filter_map(|c| match c {
-                Component::Normal(name) => Some(name.to_string_lossy().into_owned()),
-                _ => None,
-            })
-            .collect()
-    };
-    // The deepest place that contains the folder (Pictures before the profile, the profile
-    // before C:\).
-    let best = places
-        .iter()
-        .filter(|p| folder.starts_with(&p.path))
-        .max_by_key(|p| p.path.components().count());
-    if let Some(place) = best {
-        let rest = folder.strip_prefix(&place.path).map_or_default(names);
-        let mut parts = vec![place.label.clone()];
-        parts.extend(tail(rest));
-        return parts.join(SEP);
-    }
-    let mut root: String = folder
-        .components()
-        .take_while(|c| matches!(c, Component::Prefix(_) | Component::RootDir))
-        .map(|c| c.as_os_str().to_string_lossy().into_owned())
-        .collect();
-    // `\\server\share` reads better without the trailing backslash; `D:\` keeps it.
-    if root.starts_with(r"\\") {
-        root.truncate(root.trim_end_matches('\\').len());
-    }
-    let mut parts = Vec::new();
-    if !root.is_empty() {
-        parts.push(root);
-    }
-    parts.extend(tail(names(folder)));
-    parts.join(SEP)
-}
-
 impl HomePage {
     pub(crate) fn new(
-        shell: Arc<dyn Shell>,
         places: Arc<[Place]>,
         favorites: Vec<Favorite>,
         shares: Vec<PathBuf>,
@@ -631,17 +536,12 @@ impl HomePage {
         let search = cx.new(|cx| SearchBox::new(page, window, cx));
         let searched = cx.subscribe_in(&search, window, Self::on_search);
         let mut this = Self {
-            shell,
-            recent: None,
-            show_recent: true,
             places,
             favorites,
             favorite_images: HashMap::new(),
             shares,
             names: crate::place_names::Names::new(),
             rename: None,
-            selected_recent: None,
-            launched_recent: None,
             selected_card: None,
             focus: cx.focus_handle(),
             scroll: ScrollHandle::new(),
@@ -708,61 +608,9 @@ impl HomePage {
         }
     }
 
-    /// Reload recent files (when the home page opens or Arke regains focus).
+    /// Refresh the page when Arke regains focus.
     pub(crate) fn reload(&mut self, cx: &mut Context<Self>) {
-        let shell = Arc::clone(&self.shell);
-        let (tx, rx) = flume::bounded::<(bool, Vec<RecentFile>)>(1);
-        spawn_thread("home-recent", move || {
-            // Off in Windows: the list isn't even read.
-            let enabled = shell.recent_files_enabled();
-            let files = if enabled {
-                shell.recent_files(RECENT_MAX)
-            } else {
-                Vec::new()
-            };
-            let _ = tx.send((enabled, files));
-        });
-        cx.spawn(async move |this, cx| {
-            if let Ok((enabled, mut recent)) = rx.recv_async().await {
-                recent.truncate(RECENT_MAX);
-                let _ = this.update(cx, |this, cx| {
-                    this.show_recent = enabled;
-                    this.recent = Some(recent);
-                    cx.notify();
-                });
-            }
-        })
-        .detach();
-    }
-
-    /// "Remove from recent files" (#696): the row goes at once, and its shortcut in the Recent
-    /// folder in the background; the list is read again after, to bring in the next file.
-    pub(crate) fn remove_recent(&mut self, path: &Path, cx: &mut Context<Self>) {
-        if let Some(recent) = &mut self.recent {
-            recent.retain(|r| r.path != path);
-        }
-        if self.selected_recent.as_deref() == Some(path) {
-            self.selected_recent = None;
-        }
         cx.notify();
-        let shell = Arc::clone(&self.shell);
-        let path = path.to_path_buf();
-        let (tx, rx) = flume::bounded::<()>(1);
-        spawn_thread("home-recent-remove", move || {
-            if let Err(err) = shell.remove_recent_file(&path) {
-                log::info!(
-                    "cannot remove {} from the recent files: {err}",
-                    path.display()
-                );
-            }
-            let _ = tx.send(());
-        });
-        cx.spawn(async move |this, cx| {
-            if rx.recv_async().await.is_ok() {
-                let _ = this.update(cx, Self::reload);
-            }
-        })
-        .detach();
     }
 
     /// Drives or network locations changed (plugged, connected): swap in the new list.
@@ -822,17 +670,6 @@ impl HomePage {
         self.rename = rename;
     }
 
-    /// The places with their custom names, for labels.
-    fn named_places(&self) -> Vec<Place> {
-        self.places
-            .iter()
-            .map(|p| Place {
-                label: crate::place_names::place_label(&self.names, p),
-                ..p.clone()
-            })
-            .collect()
-    }
-
     /// The box the place is being renamed in, when it is this one.
     fn card_name(&self, path: &Path, label: String) -> CardName {
         match &self.rename {
@@ -843,16 +680,6 @@ impl HomePage {
             }
             _ => CardName::Text(label),
         }
-    }
-
-    fn open_file(&self, path: PathBuf, cx: &mut App) {
-        crate::search_history::SearchHistory::record(&path, false, cx);
-        let shell = Arc::clone(&self.shell);
-        spawn_thread("home-open", move || {
-            if let Err(err) = shell.open(&path, None) {
-                log::info!("home cannot open {}: {err}", path.display());
-            }
-        });
     }
 
     /// Section heading, the same for every section: a heading screen readers can jump to, as
@@ -871,188 +698,7 @@ impl HomePage {
             .child(title)
     }
 
-    fn time_label(&self, used: SystemTime) -> String {
-        match ago(SystemTime::now(), used) {
-            Ago::JustNow => t!("home.just_now").into_owned(),
-            Ago::Minutes(n) => tn!("home.minutes_ago", n).into_owned(),
-            Ago::Hours(n) => tn!("home.hours_ago", n).into_owned(),
-            Ago::Yesterday => t!("home.yesterday").into_owned(),
-            Ago::Days(n) => tn!("home.days_ago", n).into_owned(),
-            Ago::Date => self.shell.format_time_short(used),
-        }
-    }
-
-    /// Recent files: icon, name over a short folder, how long ago, and a reveal button on hover.
-    #[expect(
-        clippy::too_many_lines,
-        reason = "Row layout kept together for easy comparison"
-    )]
-    fn render_recent(&self, cx: &mut Context<Self>) -> AnyElement {
-        let note = |text: String| {
-            div()
-                .px(theme::s_4())
-                .text_size(theme::fs_12())
-                .text_color(theme::text_subtle())
-                .child(text)
-                .into_any_element()
-        };
-        let Some(recent) = &self.recent else {
-            return note(t!("home.loading").into_owned());
-        };
-        if recent.is_empty() {
-            return note(t!("home.no_recent").into_owned());
-        }
-        let rows = recent.iter().enumerate().map(|(ix, file)| {
-            let name = file
-                .path
-                .file_name()
-                .map_or_default(|n| n.to_string_lossy().into_owned());
-            let folder = file
-                .path
-                .parent()
-                .map_or_default(|p| short_folder(p, &self.named_places()));
-            let ext = file
-                .path
-                .extension()
-                .map_or_default(|e| e.to_string_lossy().to_lowercase());
-            let open = file.path.clone();
-            let reveal = file.path.clone();
-            let menu_path = file.path.clone();
-            let parent = file.path.parent().map(Path::to_path_buf);
-            let group = SharedString::from(format!("home-recent-{ix}"));
-            let row = div()
-                .id(("home-recent", ix))
-                .a11y_lazy(gpui::Role::Button, || {
-                    crate::a11y::item_label(&name, &[folder.as_str()])
-                })
-                .group(group.clone())
-                .h(recent_row_h())
-                .px(theme::s_12())
-                .flex()
-                .items_center()
-                .gap(theme::s_12())
-                .when(ix > 0, |d| d.border_t_1().border_color(theme::line()))
-                .cursor_pointer()
-                .when(self.selected_recent.as_ref() == Some(&file.path), |d| {
-                    d.bg(theme::selection())
-                })
-                .hover(|s| s.bg(theme::wash()))
-                .child(kind_icon(kind_for_extension(&ext), theme::icon()))
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .flex()
-                        .flex_col()
-                        .child(div().truncate().child(name))
-                        .child(
-                            div()
-                                .truncate()
-                                .text_size(theme::fs_12())
-                                .text_color(theme::text_subtle())
-                                .child(folder),
-                        ),
-                )
-                .child(
-                    div()
-                        .flex_none()
-                        .text_color(theme::text_subtle())
-                        .text_size(theme::fs_12())
-                        .child(self.time_label(file.used)),
-                )
-                // Shown on hover: go to the file's folder.
-                .child(
-                    div()
-                        .id(("home-reveal", ix))
-                        .a11y_button(t!("home.reveal"))
-                        .size(theme::h_ctl_sm())
-                        .flex()
-                        .flex_none()
-                        .items_center()
-                        .justify_center()
-                        .rounded(theme::r_8())
-                        .invisible()
-                        .group_hover(group, gpui::Styled::visible)
-                        .hover(|s| s.bg(theme::wash_strong()))
-                        .child(
-                            svg()
-                                .path(Icon::Folder.path())
-                                .size(theme::icon_sm())
-                                .text_color(theme::text_muted()),
-                        )
-                        .tooltip(crate::workspace::tooltip(t!("home.reveal").into_owned()))
-                        .on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
-                            cx.stop_propagation();
-                            cx.emit(HomeEvent::Reveal(reveal.clone()));
-                        })),
-                )
-                .on_click(cx.listener(move |this, e: &ClickEvent, _, cx| {
-                    let launched = this.launched_recent.take();
-                    if recent_click_opens(crate::prefs::single_click(), e.click_count()) {
-                        // The file is still under the cursor after it launched: the next click
-                        // of the run (counts 2, 3...) would launch it again.
-                        if e.click_count() > 1 && launched.as_ref() == Some(&open) {
-                            this.launched_recent = launched;
-                            return;
-                        }
-                        this.launched_recent = Some(open.clone());
-                        this.open_file(open.clone(), cx);
-                    } else {
-                        this.selected_recent = Some(open.clone());
-                        this.selected_card = None;
-                        cx.notify();
-                    }
-                }))
-                // Middle click opens the file's folder in a new tab.
-                .on_mouse_down(
-                    MouseButton::Middle,
-                    cx.listener(move |_, e: &MouseDownEvent, _, cx| {
-                        if let Some(parent) = parent.clone() {
-                            cx.emit(HomeEvent::OpenInNewTab {
-                                path: parent,
-                                activate: e.modifiers.control,
-                            });
-                        }
-                    }),
-                )
-                .on_mouse_down(
-                    MouseButton::Right,
-                    cx.listener(move |_, e: &MouseDownEvent, _, cx| {
-                        cx.emit(HomeEvent::FileMenu {
-                            path: menu_path.clone(),
-                            position: e.position,
-                        });
-                    }),
-                );
-            self.key_spot(
-                row,
-                || {
-                    KeySpot::new(
-                        Spot::Recent(file.path.clone()),
-                        Section::Recent,
-                        Open::File(file.path.clone()),
-                        Some((MenuOf::File, file.path.clone())),
-                    )
-                },
-                cx,
-            )
-            .into_any_element()
-        });
-        div()
-            .flex()
-            .flex_col()
-            .rounded(theme::r_8())
-            .bg(theme::card())
-            .border_1()
-            .border_color(theme::line())
-            .overflow_hidden()
-            .children(rows)
-            .into_any_element()
-    }
-
-    /// Click opens (a double click, unless "Single click to open"; the first click of a double
-    /// click only picks the card); middle click or Ctrl+click opens in a new tab (when there's a
-    /// folder to open).
+    /// Home location cards open with one click; middle click or Ctrl+click opens a new tab.
     fn card_actions(
         el: gpui::Stateful<gpui::Div>,
         key: String,
@@ -1073,7 +719,6 @@ impl HomePage {
                 }
                 _ => {
                     this.selected_card = Some(key.clone());
-                    this.selected_recent = None;
                     cx.notify();
                 }
             }
@@ -1369,13 +1014,12 @@ impl HomePage {
 impl HomePage {
     /// Whether a card or recent file is picked.
     const fn has_pick(&self) -> bool {
-        self.selected_card.is_some() || self.selected_recent.is_some()
+        self.selected_card.is_some()
     }
 
     fn is_picked(&self, spot: &Spot) -> bool {
         match spot {
             Spot::Card(key) => self.selected_card.as_ref() == Some(key),
-            Spot::Recent(path) => self.selected_recent.as_ref() == Some(path),
         }
     }
 
@@ -1384,11 +1028,6 @@ impl HomePage {
         match spot {
             Spot::Card(key) => {
                 self.selected_card = Some(key.clone());
-                self.selected_recent = None;
-            }
-            Spot::Recent(path) => {
-                self.selected_recent = Some(path.clone());
-                self.selected_card = None;
             }
         }
     }
@@ -1467,7 +1106,6 @@ impl HomePage {
             .map(|s| s.open.clone());
         match open {
             Some(Open::Event(event)) => cx.emit(event),
-            Some(Open::File(path)) => self.open_file(path, cx),
             None => {}
         }
     }
@@ -1631,7 +1269,6 @@ impl HomePage {
             return;
         };
         self.selected_card = Some(card_key(("home-drive", ix)));
-        self.selected_recent = None;
         self.reveal.set(true);
         cx.notify();
     }
@@ -1643,7 +1280,6 @@ impl HomePage {
     /// ring on the first card.
     pub(crate) fn enter(&mut self, forward: bool, cx: &mut Context<Self>) {
         self.selected_card = None;
-        self.selected_recent = None;
         self.enter_last = !forward;
         self.reveal.set(true);
         cx.notify();
@@ -1707,7 +1343,6 @@ impl HomePage {
         cx.emit(match of {
             MenuOf::Favorite => HomeEvent::FavoriteMenu { path, position },
             MenuOf::Place => HomeEvent::PlaceMenu { path, position },
-            MenuOf::File => HomeEvent::FileMenu { path, position },
         });
     }
 
@@ -2002,10 +1637,6 @@ impl Render for HomePage {
                             })
                             .when(has_folders, |d| {
                                 d.child(Self::section(t!("home.known_folders"))).child(cards(folders))
-                            })
-                            .when(self.show_recent, |d| {
-                                d.child(Self::section(t!("home.recent")))
-                                    .child(self.render_recent(cx))
                             }),
                     ),
             );
@@ -2016,7 +1647,6 @@ impl Render for HomePage {
             && !self.spots.borrow().iter().any(|s| self.is_picked(&s.spot))
         {
             self.selected_card = None;
-            self.selected_recent = None;
             window.request_animation_frame();
         }
         if self.enter_last && self.focused {
@@ -2119,15 +1749,6 @@ mod tests {
     }
 
     #[test]
-    fn recent_files_open_by_double_click_unless_single_click_is_on() {
-        assert!(!recent_click_opens(false, 1));
-        assert!(recent_click_opens(false, 2));
-        assert!(!recent_click_opens(false, 3));
-        assert!(recent_click_opens(false, 4));
-        assert!(recent_click_opens(true, 1));
-    }
-
-    #[test]
     fn recent_times_read_as_how_long_ago() {
         let now = SystemTime::UNIX_EPOCH + Duration::from_secs(1_000_000_000);
         let before = |secs: u64| now - Duration::from_secs(secs);
@@ -2139,47 +1760,5 @@ mod tests {
         assert_eq!(ago(now, before(8 * 86_400)), Ago::Date);
         // Clock skew: a time in the future shows the date instead of "just now".
         assert_eq!(ago(now, now + Duration::from_secs(60)), Ago::Date);
-    }
-
-    #[test]
-    fn recent_folders_are_shortened_to_places() {
-        let places = vec![
-            place(
-                "Me",
-                r"C:\Users\me",
-                PlaceKind::Folder(KnownFolder::Profile),
-            ),
-            place(
-                "Pictures",
-                r"C:\Users\me\Pictures",
-                PlaceKind::Folder(KnownFolder::Pictures),
-            ),
-            place(
-                "Local Disk (C:)",
-                r"C:\",
-                PlaceKind::Drive {
-                    remote: false,
-                    space: None,
-                },
-            ),
-        ];
-        let short = |p: &str| short_folder(Path::new(p), &places);
-        // The deepest place wins.
-        assert_eq!(short(r"C:\Users\me\Pictures"), "Pictures");
-        assert_eq!(
-            short(r"C:\Users\me\Pictures\Screenshots"),
-            "Pictures › Screenshots"
-        );
-        assert_eq!(
-            short(r"C:\Users\me\Projects\garden-planner\docs"),
-            "Me › … › garden-planner › docs"
-        );
-        assert_eq!(short(r"C:\tools"), "Local Disk (C:) › tools");
-        // No place: the share root and the last two folders.
-        assert_eq!(
-            short(r"\\nas\team\Weekly\2026\Meeting"),
-            r"\\nas\team › … › 2026 › Meeting"
-        );
-        assert_eq!(short(r"D:\a"), r"D:\ › a");
     }
 }

@@ -98,48 +98,6 @@ fn pin_folders_favorites_and_expand_the_tree(cx: &mut TestAppContext) {
     assert_eq!(settings(cx).recent.first(), Some(&PathBuf::from(r"C:\p\a")));
 }
 
-/// Home lists only the ten most recent files, newest first, even if the shell returns more.
-#[gpui::test]
-fn home_lists_the_ten_most_recent_files(cx: &mut TestAppContext) {
-    let fs = FakeFs::new();
-    fs.insert_dir(r"C:\t", vec![file("a.txt", 1)]);
-    let shell = Arc::new(FakeShell::default());
-    let now = SystemTime::now();
-    *shell.recent.lock() = (0..15)
-        .map(|i| crate::home::RecentFile {
-            path: PathBuf::from(format!(r"C:\docs\file{i}.txt")),
-            used: now - Duration::from_secs(60 * i),
-        })
-        .collect();
-    let (_ws, cx) = setup_workspace_with(cx, fs, Arc::clone(&shell), r"C:\t");
-    // Tall enough that every row is on the page.
-    cx.simulate_resize(gpui::size(gpui::px(1200.), gpui::px(1600.)));
-    screen::connect(cx);
-    open_home(cx, false);
-    // The recent files as Home lists them, by name ("file0.txt, docs": name, folder).
-    let rows = |cx: &mut VisualTestContext| -> Vec<String> {
-        screen::Screen::read(cx)
-            .in_order()
-            .into_iter()
-            .filter(|n| n.role() == "Button" && n.element().contains("\"home-recent\""))
-            .map(|n| n.label().split(", ").next().unwrap_or_default().to_owned())
-            .collect()
-    };
-    let deadline = Instant::now() + Duration::from_secs(20);
-    let listed = loop {
-        let listed = rows(cx);
-        if !listed.is_empty() {
-            break listed;
-        }
-        assert!(Instant::now() < deadline, "recent files never loaded");
-        std::thread::sleep(Duration::from_millis(10));
-    };
-    assert_eq!(*shell.recent_limit.lock(), Some(crate::home::RECENT_MAX));
-    assert_eq!(listed.len(), 10, "{listed:?}");
-    assert_eq!(listed[0], "file0.txt");
-    assert_eq!(listed[9], "file9.txt");
-}
-
 /// #330: a drive plugged in while Arke runs shows in the sidebar of every window right away,
 /// not only after a restart, and goes away when pulled out.
 #[gpui::test]

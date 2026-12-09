@@ -1152,9 +1152,6 @@ impl Shell for RemoteShell {
     fn quick_access_pinned(&self) -> Option<Vec<PathBuf>> {
         self.inner.quick_access_pinned()
     }
-    fn recent_files_enabled(&self) -> bool {
-        self.inner.recent_files_enabled()
-    }
     fn window_at_cursor(&self) -> Option<(WindowRef, (i32, i32))> {
         self.inner.window_at_cursor()
     }
@@ -1629,12 +1626,6 @@ impl Shell for RemoteShell {
             return Err(ShellError::NotOnRemote);
         }
         self.inner.create_shortcuts(sources, dest)
-    }
-    fn recent_files(&self, limit: usize) -> Vec<crate::home::RecentFile> {
-        self.inner.recent_files(limit)
-    }
-    fn remove_recent_file(&self, path: &Path) -> Result<(), ShellError> {
-        self.inner.remove_recent_file(path)
     }
     fn is_ejectable(&self, root: &Path) -> bool {
         remote(root).is_none() && self.inner.is_ejectable(root)

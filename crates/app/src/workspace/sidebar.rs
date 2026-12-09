@@ -54,7 +54,7 @@ mod tree;
 
 pub(super) use favorites::favorite_tiles;
 pub(super) use layout::{SectionRuns, TABS_GIVE_WAY, scrolling};
-pub(super) use menu::{MenuFor, SidebarMenu, file_menu};
+pub(super) use menu::{MenuFor, SidebarMenu};
 pub(super) use sections::{section_hidden, section_menu};
 pub(super) use tabs::tab_layout_button;
 pub(super) use tiles::TILE_LIFT;
@@ -166,12 +166,6 @@ pub(super) enum SidebarAction {
     ShelfRemove(PathBuf),
     /// Go to a shelf item's folder and select it.
     ShelfReveal(PathBuf),
-    /// A file (a recent file on Home): open it, go to it in its folder, copy its path, show its
-    /// properties.
-    OpenFile(PathBuf),
-    RevealFile(PathBuf),
-    /// Takes a recent file off Windows' recent list and off Home at once (#696).
-    RemoveRecent(PathBuf),
     CopyPath(PathBuf),
     /// Properties of a folder (`true`: no need to ask the disk) or a file.
     Properties(PathBuf, bool),

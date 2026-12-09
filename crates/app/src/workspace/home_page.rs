@@ -284,7 +284,6 @@ impl Workspace {
     /// Shows the Home page over the active tab (`new_tab`: the tab was opened for it). The
     /// history is the caller's: this only draws the page.
     pub(super) fn show_home(&mut self, new_tab: bool, window: &mut Window, cx: &mut Context<Self>) {
-        let shell = Arc::clone(&self.services.shell);
         let places = Arc::clone(&self.active_view().read(cx).places);
         let shares = SettingsStore::global(cx)
             .read(cx)
@@ -294,7 +293,7 @@ impl Workspace {
         let favorites = sidebar_favorites(&places, cx);
         let under = crate::spring::Target::Explorer(self.active_view().downgrade());
         let view = cx.new(|cx| {
-            let mut page = HomePage::new(shell, places, favorites, shares, window, cx);
+            let mut page = HomePage::new(places, favorites, shares, window, cx);
             page.set_drop_tab(under);
             page
         });
@@ -333,11 +332,6 @@ impl Workspace {
             }
             HomeEvent::FavoriteMenu { path, position } => {
                 let items = self.folder_menu(path, super::sidebar::MenuFor::HomeFavorite, cx);
-                self.open_sidebar_menu(*position, items, cx);
-                return;
-            }
-            HomeEvent::FileMenu { path, position } => {
-                let items = super::sidebar::file_menu(path);
                 self.open_sidebar_menu(*position, items, cx);
                 return;
             }
@@ -390,19 +384,9 @@ impl Workspace {
             HomeEvent::OpenInNewTab { .. }
             | HomeEvent::PlaceMenu { .. }
             | HomeEvent::FavoriteMenu { .. }
-            | HomeEvent::FileMenu { .. }
             | HomeEvent::RenameFavorite(_)
             | HomeEvent::MoveFavorite { .. }
             | HomeEvent::Search { .. } => {}
-            HomeEvent::Reveal(path) => {
-                let (Some(parent), Some(name)) = (path.parent(), path.file_name()) else {
-                    return;
-                };
-                let (parent, name) = (parent.to_path_buf(), name.to_string_lossy().into());
-                view.update(cx, |e, cx| {
-                    e.navigate_selecting(parent, arke_core::NavKind::New, Some(name), cx);
-                });
-            }
         }
     }
 
@@ -434,18 +418,10 @@ impl Workspace {
     ) -> bool {
         let (folder, select) = match event {
             HomeEvent::OpenFolder(path) => (path.clone(), Vec::new()),
-            HomeEvent::Reveal(path) => match (path.parent(), path.file_name()) {
-                (Some(parent), Some(name)) => (
-                    parent.to_path_buf(),
-                    vec![std::sync::Arc::from(name.to_string_lossy().as_ref())],
-                ),
-                _ => return false,
-            },
             HomeEvent::OpenRecycle
             | HomeEvent::OpenInNewTab { .. }
             | HomeEvent::PlaceMenu { .. }
             | HomeEvent::FavoriteMenu { .. }
-            | HomeEvent::FileMenu { .. }
             | HomeEvent::RenameFavorite(_)
             | HomeEvent::MoveFavorite { .. }
             | HomeEvent::Search { .. } => {
@@ -560,19 +536,7 @@ impl Workspace {
             .collect()
     }
 
-    /// "Remove from recent files" (#696): the row goes at once, the shortcut after it.
-    pub(in crate::workspace) fn remove_recent_on_home(
-        &self,
-        path: &std::path::Path,
-        cx: &mut Context<Self>,
-    ) {
-        if let Some(page) = self.home_here() {
-            page.view
-                .update(cx, |home, cx| home.remove_recent(path, cx));
-        }
-    }
-
-    /// Reloads on window activation; recent files may have changed.
+    /// Refreshes Home on window activation.
     pub(super) fn home_refresh(&self, cx: &mut App) {
         for page in &self.pages.homes {
             page.view.update(cx, HomePage::reload);

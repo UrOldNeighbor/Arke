@@ -5,9 +5,8 @@
 use std::sync::Arc;
 
 use super::*;
-use crate::home::RecentFile;
 use crate::settings::SettingsStore;
-use crate::shell::{Place, PlaceKind};
+use crate::shell::{KnownFolder, Place, PlaceKind};
 
 fn drive(letter: char) -> Place {
     Place {
@@ -60,17 +59,6 @@ fn cursor(_ws: &Entity<Workspace>, cx: &mut VisualTestContext) -> Option<String>
     Some(label.split(", ").next().unwrap_or(label).to_owned())
 }
 
-/// The recent files Home lists, by name.
-fn recent_rows(cx: &mut VisualTestContext) -> Vec<String> {
-    let screen = screen::Screen::read(cx);
-    screen
-        .in_order()
-        .into_iter()
-        .filter(|n| n.role() == "Button" && n.element().contains("\"home-recent\""))
-        .map(|n| n.label().split(", ").next().unwrap_or_default().to_owned())
-        .collect()
-}
-
 fn bounds(cx: &mut VisualTestContext, selector: &str) -> gpui::Bounds<gpui::Pixels> {
     let id: &'static str = Box::leak(selector.to_owned().into_boxed_str());
     cx.debug_bounds(id)
@@ -95,14 +83,11 @@ fn window(cx: &mut TestAppContext) -> (Entity<Workspace>, Arc<FakeShell>, &mut V
     fs.insert_dir(r"D:\games", Vec::new());
     let shell = Arc::new(FakeShell::default());
     shell.extra_places.lock().extend([drive('C'), drive('D')]);
-    let now = SystemTime::now();
-    *shell.recent.lock() = ["a.txt", "b.txt"]
-        .iter()
-        .map(|name| RecentFile {
-            path: PathBuf::from(r"C:\work").join(name),
-            used: now,
-        })
-        .collect();
+    shell.extra_places.lock().push(Place {
+        label: "Documents".into(),
+        path: PathBuf::from(r"D:\games"),
+        kind: PlaceKind::Folder(KnownFolder::Documents),
+    });
     let (ws, cx) = setup_workspace_with(cx, fs, Arc::clone(&shell), r"C:\work");
     let view = ws.update(cx, |ws, _| ws.active_view().clone());
     wait_until(cx, &view, "load", |v| {
@@ -125,7 +110,6 @@ fn window(cx: &mut TestAppContext) -> (Entity<Workspace>, Arc<FakeShell>, &mut V
     });
     screen::connect(cx);
     open_home(cx, false);
-    settle(cx, "the recent files", |cx| recent_rows(cx).len() == 2);
     (ws, shell, cx)
 }
 
@@ -135,41 +119,7 @@ const WORK: &str = "work";
 const GAMES: &str = "games";
 const DRIVE_C: &str = "Local Disk (C:)";
 const DRIVE_D: &str = "Local Disk (D:)";
-const RECENT_A: &str = "a.txt";
-const RECENT_B: &str = "b.txt";
-
-/// #696: a recent file's menu has "Remove from recent files": the row goes at once, its shortcut
-/// is taken off the list through the shell, and the other file stays.
-#[gpui::test]
-fn a_recent_file_is_removed_from_the_recent_files(cx: &mut TestAppContext) {
-    let (ws, shell, cx) = window(cx);
-    key(cx, "end");
-    assert_eq!(cursor(&ws, cx).as_deref(), Some(RECENT_B));
-    key(cx, "shift-f10");
-    let labels = ws
-        .update(cx, |ws, _| ws.menu_labels())
-        .expect("the file's menu is open");
-    assert_eq!(
-        labels.last().cloned(),
-        Some(t!("menu.remove_recent").into_owned())
-    );
-    key(cx, "end");
-    key(cx, "enter");
-    settle(cx, "the row goes", |cx| recent_rows(cx) == [RECENT_A]);
-    // The shell is told on a thread of its own, after the row went.
-    settle(cx, "the shell is told", |_| {
-        !shell.recent_removed.lock().is_empty() && shell.recent.lock().len() == 1
-    });
-    assert_eq!(
-        *shell.recent_removed.lock(),
-        [PathBuf::from(r"C:\work\b.txt")]
-    );
-    assert_eq!(
-        shell.recent.lock().len(),
-        1,
-        "the file stays off the list when it is read again"
-    );
-}
+const DOCUMENTS: &str = "Documents";
 
 /// Tab brings the keyboard to Home with a ring on the first card; the arrows walk the grid of
 /// cards (Left and Right inside a section, Up and Down to the nearest card above or below, into
@@ -191,7 +141,7 @@ fn arrows_move_between_the_home_cards(cx: &mut TestAppContext) {
     key(cx, "shift-tab");
     assert_eq!(stop(&ws, cx), "list0", "back on the page");
     // Shift+Tab comes in at the last section.
-    assert_eq!(cursor(&ws, cx).as_deref(), Some(RECENT_A));
+    assert_eq!(cursor(&ws, cx).as_deref(), Some(DOCUMENTS));
     assert!(cx.debug_bounds("home-focus-ring").is_some(), "a ring");
     key(cx, "home");
     assert_eq!(cursor(&ws, cx).as_deref(), Some(MUSIC));
@@ -214,14 +164,14 @@ fn arrows_move_between_the_home_cards(cx: &mut TestAppContext) {
         ("up", GAMES),
         ("down", DRIVE_D),
         // On into the recent files, a column: Left and Right do nothing there.
-        ("down", RECENT_A),
-        ("down", RECENT_B),
-        ("down", RECENT_B),
-        ("right", RECENT_B),
-        ("up", RECENT_A),
+        ("down", DOCUMENTS),
+        ("down", DOCUMENTS),
+        ("down", DOCUMENTS),
+        ("right", DOCUMENTS),
+        ("up", DOCUMENTS),
         ("up", DRIVE_D),
         ("home", MUSIC),
-        ("end", RECENT_B),
+        ("end", DOCUMENTS),
     ];
     for (keys, to) in walk {
         key(cx, keys);
@@ -239,7 +189,7 @@ fn arrows_move_between_the_home_cards(cx: &mut TestAppContext) {
     assert_eq!(stop(&ws, cx), "list0");
     assert_eq!(
         cursor(&ws, cx).as_deref(),
-        Some(RECENT_A),
+        Some(DOCUMENTS),
         "the last section"
     );
     key(cx, "up");
@@ -251,20 +201,9 @@ fn arrows_move_between_the_home_cards(cx: &mut TestAppContext) {
 /// the mouse): a recent file opens, a favorite opens its folder in the tab.
 #[gpui::test]
 fn enter_opens_the_home_card(cx: &mut TestAppContext) {
-    let (ws, shell, cx) = window(cx);
+    let (ws, _shell, cx) = window(cx);
     let view = ws.update(cx, |ws, _| ws.active_view().clone());
     cx.update(|_, cx| crate::prefs::apply(&crate::settings::Settings::default(), cx));
-    key(cx, "end");
-    assert_eq!(cursor(&ws, cx).as_deref(), Some(RECENT_B));
-    key(cx, "enter");
-    settle(cx, "the file opens", |_| {
-        shell
-            .opened
-            .lock()
-            .contains(&PathBuf::from(r"C:\work\b.txt"))
-    });
-    assert!(cursor(&ws, cx).is_some(), "Home stays");
-
     key(cx, "home right");
     assert_eq!(cursor(&ws, cx).as_deref(), Some(WORK));
     key(cx, "home");
@@ -338,7 +277,7 @@ fn tab_enters_the_home_page_on_favorites(cx: &mut TestAppContext) {
         [
             page(MUSIC),
             page(DRIVE_C),
-            page(RECENT_A),
+            page(DOCUMENTS),
             "sidebar".to_owned()
         ]
     );
@@ -385,7 +324,7 @@ fn tab_walks_the_home_sections_then_leaves_the_page(cx: &mut TestAppContext) {
         forward,
         [
             page(DRIVE_C),
-            page(RECENT_A),
+            page(DOCUMENTS),
             "sidebar".to_owned(),
             page(MUSIC)
         ]
@@ -403,7 +342,7 @@ fn tab_walks_the_home_sections_then_leaves_the_page(cx: &mut TestAppContext) {
         back,
         [
             "sidebar".to_owned(),
-            page(RECENT_A),
+            page(DOCUMENTS),
             page(DRIVE_C),
             page(MUSIC),
             "sidebar".to_owned()
@@ -463,10 +402,10 @@ fn shift_alt_arrows_move_a_favorite_card(cx: &mut TestAppContext) {
 
     // A recent file isn't a favorite: nothing moves.
     key(cx, "end");
-    assert_eq!(cursor(&ws, cx).as_deref(), Some(RECENT_B));
+    assert_eq!(cursor(&ws, cx).as_deref(), Some(DOCUMENTS));
     key(cx, "alt-shift-home");
     assert_eq!(order(cx), [p(r"C:\music"), p(r"C:\work"), p(r"D:\games")]);
-    assert_eq!(cursor(&ws, cx).as_deref(), Some(RECENT_B));
+    assert_eq!(cursor(&ws, cx).as_deref(), Some(DOCUMENTS));
 }
 
 /// #836: in rows of cards, Shift+Alt+Up and Down move a favorite to where Up and Down alone take

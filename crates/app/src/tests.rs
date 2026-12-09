@@ -429,13 +429,6 @@ struct FakeShell {
     cloud_pins: Mutex<Vec<(Vec<PathBuf>, crate::shell::CloudPin)>>,
     /// Create-shortcut requests (sources, destination).
     shortcuts_made: Mutex<Vec<(Vec<PathBuf>, PathBuf)>>,
-    /// Windows' recent files list, newest first, and the limit Arke asked for.
-    recent: Mutex<Vec<crate::home::RecentFile>>,
-    recent_limit: Mutex<Option<usize>>,
-    /// The files taken off the recent list (`remove_recent_file`).
-    recent_removed: Mutex<Vec<PathBuf>>,
-    /// Windows' "Show recently used files" is off.
-    recent_off: std::sync::atomic::AtomicBool,
     /// What the next file dialogs return (`None` is Cancel), and the requests they got.
     picks: Mutex<Vec<Option<PathBuf>>>,
     pick_requests: Mutex<Vec<crate::shell::PickRequest>>,
@@ -1828,34 +1821,6 @@ impl Shell for FakeShell {
 
     fn folder_revisit(&self, slot: u64) {
         self.folder_revisits.lock().push(slot);
-    }
-
-    fn recent_files_enabled(&self) -> bool {
-        assert!(
-            !arke_core::fs::is_ui_thread(),
-            "recent files setting read on the UI thread"
-        );
-        !self.recent_off.load(Ordering::Relaxed)
-    }
-
-    /// Returns the whole fake list, ignoring `limit`, so the page's own cap is tested too.
-    fn recent_files(&self, limit: usize) -> Vec<crate::home::RecentFile> {
-        assert!(
-            !arke_core::fs::is_ui_thread(),
-            "recent files read on the UI thread"
-        );
-        *self.recent_limit.lock() = Some(limit);
-        self.recent.lock().clone()
-    }
-
-    fn remove_recent_file(&self, path: &Path) -> Result<(), ShellError> {
-        assert!(
-            !arke_core::fs::is_ui_thread(),
-            "recent file removed on the UI thread"
-        );
-        self.recent.lock().retain(|r| r.path != path);
-        self.recent_removed.lock().push(path.to_path_buf());
-        Ok(())
     }
 
     fn pick_file(
