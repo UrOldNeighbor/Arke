@@ -64,6 +64,8 @@ pub(super) use tree::place_default_name;
 pub(super) enum SidebarAction {
     OpenInNewTab(PathBuf),
     TogglePin(PathBuf),
+    HideCloud(PathBuf),
+    ShowCloud(String),
     /// Move a tile down to the pinned list.
     MoveToList(PathBuf),
     /// Move a pinned list entry up to the tiles.

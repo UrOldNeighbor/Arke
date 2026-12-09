@@ -968,6 +968,8 @@ pub(crate) struct Settings {
     /// sidebar's empty space (#323).
     #[serde(deserialize_with = "known_sections")]
     pub(crate) hidden_sections: Vec<SidebarSection>,
+    /// Cloud locations hidden only from the sidebar, keyed by normalized path.
+    pub(crate) hidden_cloud_locations: std::collections::BTreeMap<String, String>,
     /// The sidebar's sections in the order arranged (`layout.rs` keys: `home`, `favorites`,
     /// `this_pc`, `network`, `tabs`), empty for the built-in order. Unknown keys are skipped and a
     /// section it doesn't name keeps its built-in place, as in [`Settings::menu_order`].
@@ -1286,6 +1288,7 @@ impl Default for Settings {
             sidebar_follow: false,
             collapsed_sections: Vec::new(),
             hidden_sections: Vec::new(),
+            hidden_cloud_locations: Default::default(),
             sidebar_order: Vec::new(),
             pane_bar_order: Vec::new(),
             pane_bar_hidden: Vec::new(),
@@ -2203,6 +2206,12 @@ impl Settings {
     /// Whether a sidebar section is hidden (#323).
     pub(crate) fn is_hidden(&self, section: SidebarSection) -> bool {
         self.hidden_sections.contains(&section)
+    }
+
+    /// Whether a cloud location is hidden from the sidebar.
+    pub(crate) fn cloud_hidden(&self, path: &Path) -> bool {
+        self.hidden_cloud_locations
+            .contains_key(&crate::place_names::key(path))
     }
 
     /// Hides a sidebar section, or shows it again.

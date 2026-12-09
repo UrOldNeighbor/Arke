@@ -291,6 +291,14 @@ impl Workspace {
     /// way back there but its page's pin button (#308).
     pub(super) fn sidebar_space_menu(cx: &App) -> Vec<SidebarRow> {
         let mut items = arrange::area_rows(crate::layout::Area::Sidebar, cx);
+        if let Some(store) = SettingsStore::try_global(cx) {
+            for (key, label) in &store.read(cx).settings.hidden_cloud_locations {
+                items.push(row(
+                    t!("sidebar.show_cloud", name = label.as_str()),
+                    SidebarAction::ShowCloud(key.clone()),
+                ));
+            }
+        }
         let follow =
             SettingsStore::try_global(cx).is_some_and(|s| s.read(cx).settings.sidebar_follow);
         items.push(row(

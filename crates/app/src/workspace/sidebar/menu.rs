@@ -56,6 +56,8 @@ const fn menu_glyph(action: &SidebarAction) -> Option<Icon> {
         A::EjectDrive(_) => Icon::ArrowUp,
         A::FormatDrive(_) => Icon::Drive,
         A::DiskCleanup(_) | A::EmptyRecycleBin => Icon::Trash,
+        A::HideCloud(_) => Icon::Close,
+        A::ShowCloud(_) => Icon::Restore,
         A::DisconnectDrive(_) => Icon::Power,
         A::MapDrive => Icon::NetDrive,
         A::ToggleSearchNetwork(_) => Icon::Search,
@@ -138,6 +140,8 @@ fn access_name(label: &str, action: &SidebarAction) -> Option<&'static str> {
         A::WindowClose => "win_close",
         A::OpenSettings => "settings",
         A::MapDrive
+        | A::HideCloud(_)
+        | A::ShowCloud(_)
         | A::SetSidebarPeek(_)
         | A::ToggleFollow(_)
         | A::ShelfToHere { .. }
@@ -190,6 +194,7 @@ const fn menu_group(action: &SidebarAction) -> u8 {
         // The Recycle Bin row's own commands, a group of their own between opening and the
         // favorites' rows.
         A::EmptyRecycleBin | A::RestoreAllRecycled => 13,
+        A::HideCloud(_) | A::ShowCloud(_) => 23,
         A::DisconnectDrive(_)
         | A::EjectDrive(_)
         | A::FormatDrive(_)
@@ -352,6 +357,15 @@ impl Workspace {
             let mapped = matches!(kind, Some(PlaceKind::Drive { remote: true, .. }));
             let drive = matches!(kind, Some(PlaceKind::Drive { remote: false, .. }));
             let net_place = settings.net_places.iter().any(|p| p == path);
+            if matches!(kind, Some(PlaceKind::Cloud))
+                && matches!(at, MenuFor::Tree { depth: 0 })
+                && !settings.cloud_hidden(path)
+            {
+                items.push(row(
+                    t!("sidebar.hide_cloud"),
+                    SidebarAction::HideCloud(place.clone()),
+                ));
+            }
             if mapped {
                 items.push(row(
                     t!("sidebar.disconnect_drive"),

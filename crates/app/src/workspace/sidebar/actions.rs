@@ -116,6 +116,39 @@ impl Workspace {
                     });
                 }
             }
+            SidebarAction::HideCloud(path) => {
+                let label = self
+                    .active_view()
+                    .read(cx)
+                    .places
+                    .iter()
+                    .find(|p| {
+                        p.kind == PlaceKind::Cloud
+                            && crate::place_names::key(&p.path) == crate::place_names::key(&path)
+                    })
+                    .map(|p| p.label.clone());
+                if let Some(label) = label {
+                    SettingsStore::global(cx).update(cx, |s, cx| {
+                        s.update(
+                            |st| {
+                                st.hidden_cloud_locations
+                                    .insert(crate::place_names::key(&path), label);
+                            },
+                            cx,
+                        );
+                    });
+                }
+            }
+            SidebarAction::ShowCloud(key) => {
+                SettingsStore::global(cx).update(cx, |s, cx| {
+                    s.update(
+                        |st| {
+                            st.hidden_cloud_locations.remove(&key);
+                        },
+                        cx,
+                    );
+                });
+            }
             SidebarAction::SetSidebarPeek(on) => Self::set_sidebar_peek(on, cx),
             SidebarAction::Layout(layout) => self.run_layout_action(layout, window, cx),
             SidebarAction::ToggleFollow(on) => self.set_follow(!on, cx),

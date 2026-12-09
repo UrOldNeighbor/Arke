@@ -623,6 +623,14 @@ impl Sidebar {
     ) {
         self.here_row.set(None);
         for place in places.iter().filter(|p| in_this_pc(p.kind, mapped)) {
+            if place.kind == PlaceKind::Cloud
+                && SettingsStore::global(cx)
+                    .read(cx)
+                    .settings
+                    .cloud_hidden(&place.path)
+            {
+                continue;
+            }
             self.render_device(place, current, items, cx);
         }
         // The tree just opened to the current folder: scroll its row into view if needed.
@@ -1129,9 +1137,14 @@ impl Workspace {
         let off = settings.is_collapsed(SidebarSection::ThisPc)
             || settings.is_hidden(SidebarSection::ThisPc)
             || !settings.sidebar_follow;
+        let visible_places: Vec<_> = places
+            .iter()
+            .filter(|p| p.kind != PlaceKind::Cloud || !settings.cloud_hidden(&p.path))
+            .cloned()
+            .collect();
         let Some(to_list) = self
             .sidebar
-            .update(cx, |s, _| s.follow(here, &places, mapped, off))
+            .update(cx, |s, _| s.follow(here, &visible_places, mapped, off))
         else {
             return;
         };

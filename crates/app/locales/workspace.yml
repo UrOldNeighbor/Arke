@@ -272,6 +272,28 @@ sidebar.hide_section:
   ru: "Скрыть"
   fr: "Masquer"
   ko: "숨기기"
+sidebar.hide_cloud:
+  en: Hide from sidebar
+  ru: "Скрыть из боковой панели"
+  zh-TW: 從側邊欄隱藏
+  zh-CN: 从侧边栏隐藏
+  de: In Seitenleiste ausblenden
+  es: Ocultar de la barra lateral
+  pt-BR: Ocultar da barra lateral
+  ja: サイドバーから非表示
+  fr: Masquer de la barre latérale
+  ko: 사이드바에서 숨기기
+sidebar.show_cloud:
+  en: "Show %{name} in sidebar"
+  ru: "Показать %{name} в боковой панели"
+  zh-TW: "在側邊欄顯示 %{name}"
+  zh-CN: "在侧边栏显示 %{name}"
+  de: "%{name} in Seitenleiste anzeigen"
+  es: "Mostrar %{name} en la barra lateral"
+  pt-BR: "Mostrar %{name} na barra lateral"
+  ja: "%{name} をサイドバーに表示"
+  fr: "Afficher %{name} dans la barre latérale"
+  ko: "사이드바에 %{name} 표시"
 sidebar.pinned_hint:
   en: "Right-click a folder › Add to favorites"
   zh-TW: 在資料夾上按右鍵 →「加入最愛」
