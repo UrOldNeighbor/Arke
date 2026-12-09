@@ -727,6 +727,7 @@ impl Shell for WinShell {
         let mask = unsafe { GetLogicalDrives() };
         // Removable drives left out for having no disk, logged when that set changes.
         let mut hidden = 0u32;
+        let mut optical = Vec::new();
         for i in 0..26u8 {
             if mask & (1 << i) == 0 {
                 continue;
@@ -777,12 +778,18 @@ impl Shell for WinShell {
                 SpaceRead::Skip => None,
             }
             .or(removable_space);
-            places.push(Place {
+            let place = Place {
                 label: format!("{label} ({letter}:)"),
                 path: PathBuf::from(root),
                 kind: PlaceKind::Drive { remote, space },
-            });
+            };
+            if drive_type == DRIVE_CDROM {
+                optical.push(place);
+            } else {
+                places.push(place);
+            }
         }
+        places.extend(optical);
         log_hidden_drives(hidden);
         places.extend(network_shortcuts());
         places.extend(wsl_distros().into_iter().map(wsl_place));
