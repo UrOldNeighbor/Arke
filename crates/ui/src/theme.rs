@@ -1942,6 +1942,10 @@ pub fn folder_depth_colors() -> (Rgba, Rgba, Rgba) {
 /// theme's fixed lightness and chroma with one hue per place, so no place shouts; devices are a
 /// muted steel. The fill is the line color, translucent, so it follows the surface under it.
 pub fn place_tint(icon: Icon) -> Option<(Rgba, Rgba)> {
+    if icon == Icon::KfHome {
+        let line = signal();
+        return Some((line, alpha(line, if is_dark() { 0.24 } else { 0.18 })));
+    }
     place_tint_in(icon, p(), is_dark())
 }
 
