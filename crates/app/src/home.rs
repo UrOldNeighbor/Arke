@@ -1067,7 +1067,7 @@ impl HomePage {
                     path: path.clone(),
                     activate: e.modifiers().shift,
                 }),
-                _ if recent_click_opens(crate::prefs::single_click(), e.click_count()) => {
+                _ if e.click_count() <= 1 => {
                     cx.emit(event.clone());
                 }
                 _ => {
