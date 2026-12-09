@@ -2,9 +2,53 @@
 
 The six prototypes cover optical drives listed last, a full-sidebar Home icon matching the accent, single-click Home location cards, configurable Libraries in the sidebar, standard Windows folder cards replacing Recent on Home, and individual cloud locations that can be hidden and restored in the sidebar.
 
-![Experimental Home and Libraries](docs/screenshots/home-libraries.png)
+## Experimental improvements
 
-[Compact sidebar screenshot](docs/screenshots/home-compact.png) · [Layout editor screenshot](docs/screenshots/layout-editor.png)
+Actual screenshots of the portable prototype. Detail images are cropped from real captures.
+
+### 1. Optical drives listed last
+
+Optical drives follow regular storage drives, regardless of drive letter: here the CD drive (E:) follows C: and F:.
+
+![Optical drives listed last](docs/screenshots/drive-order.png)
+
+### 2. Accent-colored Home icon
+
+The Home icon in the expanded sidebar follows the selected accent (purple in this example). The compact rail deliberately remains monochrome.
+
+![Purple Home icon](docs/screenshots/home-accent.png)
+
+### 3. Single-click location cards
+
+Home location cards open with one click, independently of the general file-opening preference. The detail below shows the cards; single-click navigation was verified separately.
+
+![Home location cards](docs/screenshots/home-cards.png)
+
+### 4. Standard Windows folders on Home
+
+Six Windows known-folder cards replace Recent, using the actual folder locations, including redirected paths.
+
+![Home and expanded Libraries](docs/screenshots/home-libraries.png)
+
+### 5. Configurable Libraries in the sidebar
+
+A separate Libraries section can be collapsed, reordered, hidden and restored. The compact rail retains direct folder icons.
+
+![Compact sidebar with Libraries](docs/screenshots/home-compact.png)
+
+![Libraries in the layout editor](docs/screenshots/layout-editor.png)
+
+### 6. Hide individual cloud locations
+
+Right-click an unwanted cloud location and select **Hide from sidebar**. Other drives and Libraries remain visible. Restore the location from the sidebar context menu. This changes only Arke's navigation preferences, not files or synchronization.
+
+| Hide a cloud location | Restore the location |
+| --- | --- |
+| ![Hide from sidebar menu](docs/screenshots/cloud-hide-menu.png) | ![Show iCloudDrive in sidebar menu](docs/screenshots/cloud-restore-menu.png) |
+
+![This PC after hiding iCloud Drive](docs/screenshots/cloud-hidden.png)
+
+---
 
 <p align="center"><img src="crates/app/assets/brand/arke.svg" width="96" alt="Arke logo"></p>
 

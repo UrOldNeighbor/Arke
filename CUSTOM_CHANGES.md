@@ -24,6 +24,24 @@ Base: upstream Arke 0.12.1 (7676050). The main branch is kept separate from the 
 
 ![Layout editor](docs/screenshots/layout-editor.png)
 
+### Feature details
+
+![Optical drives listed last](docs/screenshots/drive-order.png)
+
+![Purple Home icon](docs/screenshots/home-accent.png)
+
+![Home location cards](docs/screenshots/home-cards.png)
+
+### Cloud location visibility
+
+| Hide | Restore |
+| --- | --- |
+| ![Hide from sidebar menu](docs/screenshots/cloud-hide-menu.png) | ![Show iCloudDrive in sidebar menu](docs/screenshots/cloud-restore-menu.png) |
+
+![This PC after hiding iCloud Drive](docs/screenshots/cloud-hidden.png)
+
+Detail images are crops of actual portable UI captures. A still image illustrates the location cards, not the number of clicks.
+
 ## Implementation and verification
 
 - Windows known-folder paths are obtained through `SHGetKnownFolderPath`, rather than assumed profile paths. Desktop, Downloads, Documents, Pictures, Music and Videos are available on Home and in the sidebar, including folders relocated to another drive.
