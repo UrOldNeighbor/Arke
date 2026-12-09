@@ -1,3 +1,5 @@
+> **Experimental fork:** See [CUSTOM_CHANGES.md](CUSTOM_CHANGES.md) for the purpose, individual prototypes, comparison links and verification status. This is not an official Arke release.
+
 <p align="center"><img src="crates/app/assets/brand/arke.svg" width="96" alt="Arke logo"></p>
 
 <h1 align="center">Arke</h1>
